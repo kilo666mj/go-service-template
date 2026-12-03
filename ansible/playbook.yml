@@ -14,18 +14,21 @@
       run_once: true
       changed_when: false
 
+    # One build per architecture in the play: the hosts may differ, and this
+    # task runs once for all of them.
     - name: Build servicename locally
       ansible.builtin.command:
         cmd: >-
           go build -trimpath
           -ldflags "-s -w -X main.version={{ servicename_git_version.stdout }}"
-          -o {{ playbook_dir }}/../servicename-{{ servicename_goos }}-{{ servicename_goarch }} .
+          -o {{ playbook_dir }}/../servicename-{{ servicename_goos }}-{{ item }} .
         chdir: "{{ playbook_dir }}/.."
       environment:
         CGO_ENABLED: "0"
         GOOS: "{{ servicename_goos }}"
-        GOARCH: "{{ servicename_goarch }}"
+        GOARCH: "{{ item }}"
         GOTOOLCHAIN: "{{ servicename_go_toolchain }}"
+      loop: "{{ ansible_play_hosts_all | map('extract', hostvars, 'servicename_goarch') | unique | list }}"
       delegate_to: localhost
       become: false
       run_once: true
